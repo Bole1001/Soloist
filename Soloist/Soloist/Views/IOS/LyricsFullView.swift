@@ -18,9 +18,13 @@ struct LyricsFullView: View {
     
     // 沉浸式模式切换状态
     @State private var isImmersive = true
+    @State private var highResolutionArtwork: Data? = nil
     
     var body: some View {
         GeometryReader { geometry in
+            let displayArtwork = isImmersive
+                ? artworkData
+                : (highResolutionArtwork ?? artworkData)
             ZStack {
                 // 1. 背景层
                 IOSBackgroundView(artworkData: artworkData)
@@ -58,7 +62,8 @@ struct LyricsFullView: View {
                     // 封面与歌曲信息区 (永远居中，自然收缩不遮挡)
                     VStack(spacing: isImmersive ? 15 : 25) {
                         // 封面
-                        if let data = artworkData, let uiImage = UIImage(data: data) {
+                        if let data = displayArtwork,
+                           let uiImage = UIImage(data: data) {
                             Image(uiImage: uiImage)
                                 .resizable()
                                 .aspectRatio(contentMode: .fill)
@@ -132,6 +137,25 @@ struct LyricsFullView: View {
                     .padding(.bottom, geometry.safeAreaInsets.bottom > 0 ? 20 : 40)
                 }
             }
+        }
+        .task(
+            id: "\(String(describing: playerService.currentSong?.id))-\(isImmersive)"
+        ) {
+            guard !isImmersive,
+                  let song = playerService.currentSong else {
+                highResolutionArtwork = nil
+                return
+            }
+
+            highResolutionArtwork = nil
+
+            let loadedData = await ArtworkLoader.loadHighResolutionArtwork(for: song)
+
+            guard !Task.isCancelled else {
+                return
+            }
+
+            highResolutionArtwork = loadedData
         }
         // 下滑手势关闭
         .gesture(

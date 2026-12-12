@@ -84,6 +84,82 @@ struct ArtworkLoader {
         return nil
     }
     
+    /// 加载高清专辑封面，供歌词界面放大状态使用
+    static func loadHighResolutionArtwork(for song: Song) async -> Data? {
+
+        // 使用独立缓存 Key，避免与 120px 缩略图冲突
+        let rawKey = "\(song.artist)-\(song.title)-1200px"
+        let cacheKey = SHA256.hash(data: Data(rawKey.utf8))
+            .compactMap { String(format: "%02x", $0) }
+            .joined()
+
+        let nsKey = NSString(string: cacheKey)
+
+        // 1. 内存缓存
+        if let cachedData = memoryCache.object(forKey: nsKey) {
+            return Data(referencing: cachedData)
+        }
+
+        // 2. 磁盘缓存
+        let fileURL = diskCacheURL.appendingPathComponent(cacheKey)
+
+        if let diskData = try? Data(contentsOf: fileURL) {
+            memoryCache.setObject(
+                NSData(data: diskData),
+                forKey: nsKey
+            )
+            return diskData
+        }
+
+        // 3. 读取原始专辑封面
+        let asset = AVURLAsset(
+            url: song.url,
+            options: [AVURLAssetPreferPreciseDurationAndTimingKey: false]
+        )
+
+        do {
+            let metadata = try await asset.load(.metadata)
+
+            for item in metadata where item.commonKey == .commonKeyArtwork {
+
+                var rawData: Data? = try? await item.load(.dataValue)
+
+                if rawData == nil {
+                    rawData = try? await item.load(.value) as? Data
+                }
+
+                if let validData = rawData {
+
+                    // 生成最长边 1200px 的高清封面
+                    guard let highResolutionData = createThumbnail(
+                        from: validData,
+                        size: 1200
+                    ) else {
+                        return nil
+                    }
+
+                    // 写入内存缓存
+                    memoryCache.setObject(
+                        NSData(data: highResolutionData),
+                        forKey: nsKey
+                    )
+
+                    // 异步写入磁盘缓存
+                    Task.detached(priority: .background) {
+                        try? highResolutionData.write(to: fileURL)
+                    }
+
+                    return highResolutionData
+                }
+            }
+
+        } catch {
+            return nil
+        }
+
+        return nil
+    }
+    
     // MARK: - High Performance Downsampling
     
     /// 使用 ImageIO 进行高性能下采样，避免解码大位图

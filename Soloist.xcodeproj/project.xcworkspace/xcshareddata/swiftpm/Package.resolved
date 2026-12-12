@@ -1,0 +1,15 @@
+{
+  "originHash" : "7323a8c2c06bf685a4801ab26de875ab630ad9dc8f32658cb67b2b16ee917be5",
+  "pins" : [
+    {
+      "identity" : "gcdwebserver",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/yene/GCDWebServer.git",
+      "state" : {
+        "branch" : "master",
+        "revision" : "913d6155396b7f8cad02420719177a2737e3d85a"
+      }
+    }
+  ],
+  "version" : 3
+}

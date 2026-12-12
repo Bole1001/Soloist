@@ -146,8 +146,14 @@ class WebDAVService: ObservableObject {
         
         for file in files {
             let tempPath = file.temporaryPath
-            // 🚨 核心修复：强制剥离路径前缀，确保安全落盘
+            // 强制剥离路径前缀，确保安全落盘
             let fileName = (file.fileName as NSString).lastPathComponent
+            // 忽略 macOS 文件夹元数据
+            if fileName == ".DS_Store" {
+                try? FileManager.default.removeItem(atPath: tempPath)
+                skipCount += 1
+                continue
+            }
             let fileExtension = (fileName as NSString).pathExtension.lowercased()
             
             var targetPath = (documentsPath as NSString).appendingPathComponent(fileName)
